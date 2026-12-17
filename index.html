@@ -174,6 +174,11 @@ h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--go
 /* 下の帯：ポスターの最下段のように */
 footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color:#1b1815;opacity:1;border-top:2px solid var(--gold)}
 .btn{background:var(--cream)}
+.desk .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.desk .acts .btn{margin-top:0}
+.desk .btn.ghost{background:transparent;color:var(--cream);border:1.5px solid var(--gold)}
+.stack .top{transition:opacity .18s,transform .18s}
+.stack .top.swap{opacity:0;transform:translateX(14px) rotate(1.5deg)}
 </style>
 </head>
 <body>
@@ -194,7 +199,7 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
     <div class="hall">ちえりあホール</div>
   </div>
   <div class="desk-inner">
-  <button class="stack" id="stack" aria-label="アンケート用紙の束。押すと1枚ずつ読めます">
+  <button class="stack" id="stack" aria-label="アンケート用紙の束。押すと1通ずつ読めます">
     <span class="s"></span><span class="s"></span><span class="s"></span>
     <span class="s top">
       <span class="formtitle">第4回定期演奏会 アンケート</span>
@@ -202,15 +207,15 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
       <span class="quote" id="heroQuote"></span>
       <span class="meta" id="heroMeta"></span>
     </span>
-    <span class="count-note">いただいた用紙<b id="heroCount"></b>枚</span>
+    <span class="count-note">いただいた用紙<b id="heroCount"></b>通</span>
   </button>
   <p class="hint">ちえりあホールで、お客様に書いていただいた用紙です。</p>
-  <button class="btn" id="startRead">めくって読む</button>
+  <div class="acts"><button class="btn ghost" id="shuffle" aria-label="表紙の感想をほかの用紙に入れ替える">シャッフル</button><button class="btn" id="startRead">めくって読む</button></div>
   </div>
 </header>
 
 <section id="read" aria-labelledby="readTitle">
-  <h2 id="readTitle">1枚ずつ読む</h2>
+  <h2 id="readTitle">1通ずつ読む</h2>
   <p class="lead">左右にスワイプするか、下のボタンで次の用紙へ。赤い丸は、お客さんが選んだところです。</p>
   <div class="tabs" id="tabs" role="group" aria-label="読む用紙の種類"></div>
   <div class="ages" id="ages" role="group" aria-label="年代"></div>
@@ -224,7 +229,7 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
     <button class="btn" id="next">次の用紙</button>
   </div>
   <div class="jump">
-    <button id="first">1枚目に戻る</button>
+    <button id="first">1通目に戻る</button>
     <span class="pos" id="pos"></span>
     <button id="last">最後に進む</button>
   </div>
@@ -261,9 +266,21 @@ const SONG={"Part of":"Part of Your World","ロマネスク":"ロマネスク","
 // 表紙には前向きな感想だけ：大変満足で、改善の要望や残念な点を含まないもの
 const NG=/残念|不満|悪|聞こえ|聴こえ|見えな|見づら|狭|改善|ほしい|欲しい|気にな|うるさ|すぎ|過ぎ|迷|にくい|づらい|寒|暑|ただ|でも|けど|けれど|しかし|もう少し|もっと|次回は|要望|お願い/;
 const quotes=DATA.filter(d=>d.満足度==="大変満足"&&d._text.感想.length>=18&&d._text.感想.length<=70&&!NG.test(d._text.感想));
-const hq=quotes[Math.floor(Math.random()*quotes.length)];
-$("heroQuote").textContent=hq._text.感想;
-$("heroMeta").textContent=`${hq.年代}・${hq.来場回数==="初めて"?"初めてのご来場":hq.来場回数+"のご来場"}`;
+let hq;
+const showHero=()=>{
+  let n; do{ n=quotes[Math.floor(Math.random()*quotes.length)]; }while(quotes.length>1&&n===hq);
+  hq=n;
+  $("heroQuote").textContent=hq._text.感想;
+  $("heroMeta").textContent=`${hq.年代}・${hq.来場回数==="初めて"?"初めてのご来場":hq.来場回数+"のご来場"}`;
+};
+showHero();
+// シャッフル：表紙の用紙を別の前向きな感想に入れ替える
+$("shuffle").onclick=()=>{
+  const top=document.querySelector(".stack .top");
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){ showHero(); return; }
+  top.classList.add("swap");
+  setTimeout(()=>{ showHero(); top.classList.remove("swap"); },180);
+};
 $("heroCount").textContent=DATA.length;
 // 束の一番上に出ている用紙を、下の「1枚ずつ読む」で開く
 const goRead=()=>{
@@ -318,11 +335,11 @@ function sheetHTML(d){
 }
 function draw(anim){
   const el=$("sheet");
-  if(!list.length){ el.innerHTML=`<p style="margin:40px 0;text-align:center">この組み合わせの用紙はありません。年代を「全年代」に戻してください。</p>`; $("pos").textContent="0枚"; $("prev").disabled=$("next").disabled=$("first").disabled=$("last").disabled=true; return; }
+  if(!list.length){ el.innerHTML=`<p style="margin:40px 0;text-align:center">この組み合わせの用紙はありません。年代を「全年代」に戻してください。</p>`; $("pos").textContent="0通"; $("prev").disabled=$("next").disabled=$("first").disabled=$("last").disabled=true; return; }
   el.className="sheet"; el.style.transform="";
   el.innerHTML=sheetHTML(list[idx]);
   if(anim){ void el.offsetWidth; el.classList.add("in"); }
-  $("pos").textContent=`${idx+1} ／ ${list.length}枚`;
+  $("pos").textContent=`${idx+1} ／ ${list.length}通`;
   $("prev").disabled=$("first").disabled=idx===0; $("next").disabled=$("last").disabled=idx===list.length-1;
 }
 function flip(dir){ go(idx+dir); }
@@ -363,7 +380,7 @@ function tq(title,key,order,{skip=[],label={},foot="",sort=false}={}){
     keys.map(k=>{const p=c[k]/base*100;return `<div class="row${c[k]===max?" top":""}" title="${c[k]}人／${base}人中"><span class="lab">${label[k]||k}</span><span class="track"><span class="fill" style="width:${c[k]/max*100}%;background:${shade(c[k]/max)}"></span></span><span class="pct">${p.toFixed(0)}%</span></div>`}).join("")+
     (foot?`<div class="foot">${foot}</div>`:"")+`</div>`;
 }
-$("tally").innerHTML=`<div class="head"><span class="title">第4回定期演奏会 アンケート</span><span class="no">${DATA.length}枚ぶん</span></div>`+
+$("tally").innerHTML=`<div class="head"><span class="title">第4回定期演奏会 アンケート</span><span class="no">${DATA.length}通ぶん</span></div>`+
   tq("本日の演奏会はいかがでしたか","満足度",Q.満足度,{skip:["回答なし"]})+
   tq("良かった曲（いくつでも）","良かった曲",[...Q.良かった曲,"ロマネスク","エイプリルメイ"],{skip:["未回答"],label:{...SONG,"ロマネスク":"ロマネスク※","エイプリルメイ":"エイプリル・メイ※"},foot:"※アンコール曲。用紙に欄がなく、お客さんが自分で書き足してくれた数です。"})+
   tq("今後聴いてみたいジャンル","聴きたいジャンル",Q.聴きたいジャンル,{skip:["未記入"],sort:true})+
