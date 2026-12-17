@@ -99,7 +99,7 @@ h2{font-family:var(--print-font);font-weight:600;font-size:22px;margin:0 0 6px;l
 .pager{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:12px max(18px,calc((100vw - 604px)/2)) calc(10px + env(safe-area-inset-bottom));transition:transform .2s ease;
   background:rgba(27,24,21,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid rgba(212,174,94,.35)}
 .pager.off{transform:translateY(110%)}
-#read{padding-bottom:120px}
+#read{padding-bottom:160px}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .nav .btn{padding:10px 18px}
 .nav .btn[disabled],.jump button[disabled]{opacity:.35;cursor:default}
@@ -177,6 +177,16 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
 .desk .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .desk .acts .btn{margin-top:0}
 .desk .btn.ghost{background:transparent;color:var(--cream);border:1.5px solid var(--gold)}
+.stack .formtitle{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.stack .formtitle .no{font-family:var(--hand-font);color:var(--hand);font-size:15px;white-space:nowrap}
+.seek{margin-top:8px}
+.seek input{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;margin:0;display:block}
+.seek input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:rgba(27,24,21,.45)}
+.seek input::-moz-range-track{height:4px;border-radius:2px;background:rgba(27,24,21,.45)}
+.seek input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#1b1815;border:2px solid var(--cream);margin-top:-10px}
+.seek input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#1b1815;border:2px solid var(--cream)}
+.seek input:focus-visible{outline:2px solid #1b1815;outline-offset:2px}
+.seek input[disabled]{opacity:.35;cursor:default}
 .stack .top{transition:opacity .18s,transform .18s}
 .stack .top.swap{opacity:0;transform:translateX(14px) rotate(1.5deg)}
 </style>
@@ -202,7 +212,7 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
   <button class="stack" id="stack" aria-label="アンケート用紙の束。押すと1通ずつ読めます">
     <span class="s"></span><span class="s"></span><span class="s"></span>
     <span class="s top">
-      <span class="formtitle">第4回定期演奏会 アンケート</span>
+      <span class="formtitle"><span>第4回定期演奏会 アンケート</span><span class="no" id="heroNo"></span></span>
       <span class="qt">感想・団員へのメッセージ</span>
       <span class="quote" id="heroQuote"></span>
       <span class="meta" id="heroMeta"></span>
@@ -227,6 +237,9 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
   <div class="nav">
     <button class="btn ghost" id="prev">前の用紙</button>
     <button class="btn" id="next">次の用紙</button>
+  </div>
+  <div class="seek">
+    <input type="range" id="seek" min="1" max="1" value="1" aria-label="何通目を読むか選ぶ">
   </div>
   <div class="jump">
     <button id="first">1通目に戻る</button>
@@ -271,6 +284,7 @@ const showHero=()=>{
   let n; do{ n=quotes[Math.floor(Math.random()*quotes.length)]; }while(quotes.length>1&&n===hq);
   hq=n;
   $("heroQuote").textContent=hq._text.感想;
+  $("heroNo").textContent=`No.${hq.No}`;
   $("heroMeta").textContent=`${hq.年代}・${hq.来場回数==="初めて"?"初めてのご来場":hq.来場回数+"のご来場"}`;
 };
 showHero();
@@ -335,11 +349,12 @@ function sheetHTML(d){
 }
 function draw(anim){
   const el=$("sheet");
-  if(!list.length){ el.innerHTML=`<p style="margin:40px 0;text-align:center">この組み合わせの用紙はありません。年代を「全年代」に戻してください。</p>`; $("pos").textContent="0通"; $("prev").disabled=$("next").disabled=$("first").disabled=$("last").disabled=true; return; }
+  if(!list.length){ el.innerHTML=`<p style="margin:40px 0;text-align:center">この組み合わせの用紙はありません。年代を「全年代」に戻してください。</p>`; $("pos").textContent="0通"; $("seek").disabled=true; $("prev").disabled=$("next").disabled=$("first").disabled=$("last").disabled=true; return; }
   el.className="sheet"; el.style.transform="";
   el.innerHTML=sheetHTML(list[idx]);
   if(anim){ void el.offsetWidth; el.classList.add("in"); }
   $("pos").textContent=`${idx+1} ／ ${list.length}通`;
+  const sk=$("seek"); sk.disabled=list.length<2; sk.max=list.length; sk.value=idx+1;
   $("prev").disabled=$("first").disabled=idx===0; $("next").disabled=$("last").disabled=idx===list.length-1;
 }
 function flip(dir){ go(idx+dir); }
@@ -355,7 +370,10 @@ function go(n){
 }
 $("prev").onclick=()=>flip(-1); $("next").onclick=()=>flip(1);
 $("first").onclick=()=>go(0); $("last").onclick=()=>go(list.length-1);
-document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight")flip(1); if(e.key==="ArrowLeft")flip(-1); });
+// ざっくり選ぶ：つまみを動かしている間は番号だけ変え、指を離したらその用紙を開く
+$("seek").addEventListener("input",e=>{ $("pos").textContent=`${e.target.value} ／ ${list.length}通`; });
+$("seek").addEventListener("change",e=>{ const n=+e.target.value-1; if(n===idx) draw(); else go(n); });
+document.addEventListener("keydown",e=>{ if(e.target.tagName==="INPUT")return; if(e.key==="ArrowRight")flip(1); if(e.key==="ArrowLeft")flip(-1); });
 // スワイプ：指に合わせて用紙が動き、離すとめくれる
 (()=>{
   const r=$("reader"); let x0=null,y0=0,dx=0;
