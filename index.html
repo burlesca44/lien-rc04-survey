@@ -189,6 +189,28 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
 .seek input[disabled]{opacity:.35;cursor:default}
 .stack .top{transition:opacity .18s,transform .18s}
 .stack .top.swap{opacity:0;transform:translateX(14px) rotate(1.5deg)}
+/* ===== スマホ1画面に収める ===== */
+.sheet{padding:14px 15px 12px}
+.sheet .head{padding-bottom:3px;margin-bottom:2px}
+.q{margin:6px 0}
+.q .qt{font-size:11.5px;margin-bottom:0}
+.opts{gap:2px 9px}
+.opt{font-size:12.5px}
+.opt:not(.sel):not(.add){font-size:11px;opacity:.55;padding:1px 3px}
+.free{font-size:15px;line-height:26px;min-height:26px;background-image:repeating-linear-gradient(to bottom,transparent 0 25px,#d9e2ef 25px 26px)}
+.mini{display:grid;grid-template-columns:auto auto 1fr;gap:0 16px}
+.mini .q{margin-bottom:0}
+.pager{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar .arrow{flex:none;width:52px;height:46px;padding:0;justify-content:center;font-size:16px}
+.bar .arrow[disabled]{opacity:.35;cursor:default}
+.bar .mid{flex:1;min-width:0}
+.bar .jump{margin-top:0}
+.bar .jump button{font-size:12px;padding:2px 2px}
+.bar .jump .pos{font-size:15px}
+.bar .seek{margin-top:0}
+.bar .seek input{height:24px}
+#read{padding-bottom:110px}
 </style>
 </head>
 <body>
@@ -234,17 +256,17 @@ footer{margin:36px calc(50% - 50vw) 0;padding:18px;background:var(--cream);color
     <article class="sheet" id="sheet" aria-live="polite"></article>
   </div>
   <div class="pager off" id="pager">
-  <div class="nav">
-    <button class="btn ghost" id="prev">前の用紙</button>
-    <button class="btn" id="next">次の用紙</button>
-  </div>
-  <div class="seek">
-    <input type="range" id="seek" min="1" max="1" value="1" aria-label="何通目を読むか選ぶ">
-  </div>
-  <div class="jump">
-    <button id="first">1通目に戻る</button>
-    <span class="pos" id="pos"></span>
-    <button id="last">最後に進む</button>
+  <div class="bar">
+    <button class="btn ghost arrow" id="prev" aria-label="前の用紙">◀</button>
+    <div class="mid">
+      <div class="jump">
+        <button id="first">1通目</button>
+        <span class="pos" id="pos"></span>
+        <button id="last">最後</button>
+      </div>
+      <div class="seek"><input type="range" id="seek" min="1" max="1" value="1" aria-label="何通目を読むか選ぶ"></div>
+    </div>
+    <button class="btn arrow" id="next" aria-label="次の用紙">▶</button>
   </div>
   </div>
   <div class="swipe-hint">キーボードの左右の矢印でもめくれます</div>
@@ -297,10 +319,12 @@ $("shuffle").onclick=()=>{
 };
 $("heroCount").textContent=DATA.length;
 // 束の一番上に出ている用紙を、下の「1枚ずつ読む」で開く
+// 用紙の頭を画面の上端に合わせる
+const toSheet=(behavior="auto")=>{ const y=$("reader").getBoundingClientRect().top+scrollY-8; window.scrollTo({top:y,behavior}); };
 const goRead=()=>{
   tab=0; age=null; refresh();
   idx=Math.max(0,list.indexOf(hq)); draw("in");
-  $("read").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  toSheet(matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth");
 };
 $("stack").onclick=goRead; $("startRead").onclick=goRead;
 
@@ -329,6 +353,7 @@ function opts(all,chosen,extra=[]){
   const s=new Set(chosen);
   return `<div class="opts">${all.map(o=>`<span class="opt${s.has(o)?" sel":""}">${SONG[o]||o}</span>`).join("")}${extra.map(o=>`<span class="opt add">${esc(o)}</span>`).join("")}</div>`;
 }
+const one=v=>`<div class="opts">${v&&v!=="未記入"?`<span class="opt sel">${esc(v)}</span>`:`<span class="opt">―</span>`}</div>`;
 const free=t=>`<div class="free${t?"":" empty"}">${t?esc(t):"　"}</div>`;
 function sheetHTML(d){
   const extra=d.良かった曲.filter(s=>!Q.良かった曲.includes(s)&&s!=="未回答").map(s=>SONG[s]||s);
@@ -340,12 +365,12 @@ function sheetHTML(d){
   <div class="q"><div class="qt">感想・団員へのメッセージ</div>${free(d._text.感想)}</div>
   <div class="q"><div class="qt">今後聴いてみたいジャンル</div>${opts(Q.聴きたいジャンル,d.聴きたいジャンル)}</div>
   ${d._text.曲名?`<div class="q"><div class="qt">聴きたい曲があれば</div>${free(d._text.曲名)}</div>`:""}
-  <div class="two">
-    <div class="q"><div class="qt">ご来場は</div>${opts(Q.来場回数,[d.来場回数])}</div>
-    <div class="q"><div class="qt">年代</div>${opts(Q.年代,[d.年代])}</div>
-  </div>
   <div class="q"><div class="qt">この演奏会を何で知りましたか</div>${opts(Q.知ったきっかけ,d.知ったきっかけ)}</div>
-  <div class="q"><div class="qt">お住まい</div><div class="opts"><span class="opt${area?" sel":""}">${area||"　"}</span></div></div>`;
+  <div class="mini">
+    <div class="q"><div class="qt">ご来場</div>${one(d.来場回数)}</div>
+    <div class="q"><div class="qt">年代</div>${one(d.年代)}</div>
+    <div class="q"><div class="qt">お住まい</div>${one(area)}</div>
+  </div>`;
 }
 function draw(anim){
   const el=$("sheet");
@@ -363,10 +388,12 @@ function go(n){
   const dir=n>idx?1:-1;
   const el=$("sheet");
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(reduce){ idx=n; draw(); return; }
+  // めくったら、次の用紙は頭から読めるようにする
+  const top=()=>{ if($("reader").getBoundingClientRect().top<0) toSheet(); };
+  if(reduce){ idx=n; draw(); top(); return; }
   el.style.transform="";
   el.classList.add(dir>0?"out-left":"out-right");
-  setTimeout(()=>{ idx=n; draw("in"); },300);
+  setTimeout(()=>{ idx=n; draw("in"); top(); },300);
 }
 $("prev").onclick=()=>flip(-1); $("next").onclick=()=>flip(1);
 $("first").onclick=()=>go(0); $("last").onclick=()=>go(list.length-1);
